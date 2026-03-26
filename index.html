@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>VINN Dashboard - Cek Masa Aktif Ewallet & Bank</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', 'Segoe UI', system-ui, monospace;
+        }
+
+        body {
+            min-height: 100vh;
+            background: radial-gradient(circle at 20% 30%, #0a0f1e, #03050b);
+            padding: 1.5rem;
+            position: relative;
+            overflow-x: auto;
+        }
+
+        /* efek salju - lebih halus dan terus menerus */
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            color: #fff;
+            user-select: none;
+            pointer-events: none;
+            z-index: 9999;
+            font-size: 1.2rem;
+            opacity: 0.7;
+            animation: fall linear forwards;
+            text-shadow: 0 0 5px cyan, 0 0 3px white;
+            will-change: transform;
+        }
+
+        @keyframes fall {
+            0% {
+                transform: translateY(-10px) rotate(0deg);
+                opacity: 0.8;
+            }
+            100% {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0.2;
+            }
+        }
+
+        .dashboard-container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        /* header neon */
+        .neon-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .neon-header h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: 3px;
+            color: #00f7ff;
+            text-shadow: 0 0 5px #00e0ff, 0 0 12px #0afff0, 0 0 20px #0099ff;
+            animation: neonPulse 1.8s infinite alternate;
+        }
+
+        @keyframes neonPulse {
+            0% { text-shadow: 0 0 2px cyan, 0 0 5px #0afff0; }
+            100% { text-shadow: 0 0 12px cyan, 0 0 20px #00a6ff, 0 0 30px #006eff; }
+        }
+
+        /* tombol dan kontrol */
+        .control-bar {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .btn-neon {
+            background: rgba(0, 30, 40, 0.7);
+            border: 1px solid #0ff;
+            color: #0ff;
+            padding: 10px 24px;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            backdrop-filter: blur(5px);
+            font-size: 0.9rem;
+            box-shadow: 0 0 5px rgba(0,255,255,0.3);
+        }
+
+        .btn-neon:hover {
+            background: rgba(0, 255, 255, 0.2);
+            box-shadow: 0 0 15px cyan;
+            transform: translateY(-2px);
+        }
+
+        /* form modal / inline editor */
+        .editor-panel {
+            background: rgba(10, 25, 35, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid #0ff;
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+            display: none;
+            box-shadow: 0 0 20px rgba(0,255,255,0.3);
+        }
+
+        .editor-panel.show {
+            display: block;
+            animation: fadeSlide 0.3s ease;
+        }
+
+        @keyframes fadeSlide {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .editor-title {
+            color: #0ff;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+            text-align: center;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 15px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .form-group label {
+            color: #0ff;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+        }
+
+        .form-group input, .form-group select {
+            background: rgba(0, 20, 30, 0.8);
+            border: 1px solid #0ff;
+            padding: 10px;
+            border-radius: 8px;
+            color: white;
+            font-size: 0.9rem;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            box-shadow: 0 0 10px cyan;
+        }
+
+        .btn-submit {
+            background: cyan;
+            color: #000;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+
+        /* tabel wrapper */
+        .neon-table-wrapper {
+            overflow-x: auto;
+            border-radius: 28px;
+            background: rgba(10, 20, 30, 0.35);
+            backdrop-filter: blur(8px);
+            box-shadow: 0 0 18px rgba(0, 255, 255, 0.3);
+            border: 1px solid rgba(0, 255, 255, 0.4);
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 1200px;
+            font-size: 0.8rem;
+        }
+
+        .data-table th {
+            background: rgba(0, 20, 40, 0.8);
+            color: #0ff;
+            padding: 14px 10px;
+            border-bottom: 2px solid rgba(0, 255, 255, 0.6);
+            text-shadow: 0 0 3px cyan;
+            position: sticky;
+            top: 0;
+        }
+
+        .data-table td {
+            padding: 10px 8px;
+            border-bottom: 1px solid rgba(0, 255, 200, 0.2);
+            color: #eef5ff;
+        }
+
+        .data-table tr:hover td {
+            background: rgba(0, 255, 255, 0.1);
+        }
+
+        .badge-date {
+            background: rgba(0, 255, 255, 0.2);
+            padding: 4px 8px;
+            border-radius: 20px;
+            font-family: monospace;
+            font-weight: bold;
+            display: inline-block;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+
+        .expired-badge {
+            background: rgba(255, 50, 50, 0.4);
+            border: 1px solid #ff6666;
+            box-shadow: 0 0 5px red;
+        }
+
+        .warning-badge {
+            background: rgba(255, 170, 0, 0.4);
+            border: 1px solid #ffaa44;
+            box-shadow: 0 0 5px orange;
+        }
+
+        .delete-btn, .edit-btn {
+            background: none;
+            border: none;
+            color: #0ff;
+            cursor: pointer;
+            margin: 0 3px;
+            font-size: 1rem;
+        }
+
+        .delete-btn:hover {
+            color: #ff4444;
+            text-shadow: 0 0 5px red;
+        }
+
+        .info-neon {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 0.75rem;
+            color: #88ddff;
+            border-top: 1px dashed cyan;
+            padding-top: 15px;
+        }
+
+        .search-box {
+            margin-bottom: 15px;
+            text-align: right;
+        }
+
+        .search-box input {
+            background: rgba(0,20,30,0.8);
+            border: 1px solid cyan;
+            padding: 8px 15px;
+            border-radius: 30px;
+            color: white;
+            width: 250px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="dashboard-container">
+    <div class="neon-header">
+        <h1>✨ VINN DASHBOARD · CEK MASA AKTIF ✨</h1>
+        <p>❄️ DANA | OVO | LINK AJA | ALL BANK ❄️ | Klik tanggal untuk edit | + Tambah data baru</p>
+    </div>
+
+    <div class="control-bar">
+        <button class="btn-neon" id="toggleEditorBtn">➕ TAMBAH DATA BARU</button>
+        <button class="btn-neon" id="exportDataBtn">📋 EXPORT DATA (JSON)</button>
+        <button class="btn-neon" id="importTriggerBtn">📂 IMPORT DATA</button>
+        <input type="file" id="importFile" accept=".json" style="display: none;">
+    </div>
+
+    <!-- Panel untuk tambah/edit data -->
+    <div id="editorPanel" class="editor-panel">
+        <div class="editor-title" id="editorTitle">➕ TAMBAH DATA BARU</div>
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Jenis Ewallet/Bank</label>
+                <select id="recordType">
+                    <option value="dana">DANA</option>
+                    <option value="ovo">OVO</option>
+                    <option value="linkaja">LINK AJA</option>
+                    <option value="bank">ALL BANK</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Nama / Pemilik</label>
+                <input type="text" id="ownerName" placeholder="Contoh: DANA G1 / ANI">
+            </div>
+            <div class="form-group">
+                <label>Tanggal Aktif (format: DD Month YYYY)</label>
+                <input type="text" id="activeDate" placeholder="23 April 2027 atau kosongkan jika bank">
+            </div>
+            <div class="form-group">
+                <label>Baris ke- (opsional, biarkan auto)</label>
+                <input type="text" id="rowIndex" placeholder="Auto atau masukkan nomor baris">
+            </div>
+        </div>
+        <div style="display: flex; gap: 10px; justify-content: center; margin-top: 15px;">
+            <button class="btn-submit" id="saveRecordBtn">💾 SIMPAN</button>
+            <button class="btn-neon" id="cancelEditBtn" style="background: #330000;">BATAL</button>
+        </div>
+    </div>
+
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="🔍 Cari nama / pemilik...">
+    </div>
+
+    <div class="neon-table-wrapper">
+        <table class="data-table" id="dataTable">
+            <thead>
+                <tr>
+                    <th>💎 DANA / Pemilik</th>
+                    <th>📅 MASA AKTIF DANA</th>
+                    <th>⚡ OVO / Pemilik</th>
+                    <th>📅 MASA AKTIF OVO</th>
+                    <th>🔗 LINK AJA / Pemilik</th>
+                    <th>📅 MASA AKTIF LINKAJA</th>
+                    <th>🏦 ALL BANK / Pemilik</th>
+                    <th>📅 MASA AKTIF BANK</th>
+                    <th style="width: 60px;">⚙️ Aksi</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+                <!-- Data akan diisi oleh javascript -->
+            </tbody>
+        </table>
+    </div>
+    <div class="info-neon">
+        💡 NOTE : PASTIKAN LAKUKAN CROSCHECK KEMBALI DAN SETIAP HARI KAMIS LUANGKAN WAKTU ANDA UNTUK MENGECEK MASA AKTIF JIKA ADA YANG PERLU DIPERPANJANG MAKA PERPANJANG DAN JANGAN LUPA DI UPDATE UNTUK MASA AKTIF YANG SUDAH DIPERPANJANG 💡
+    </div>
+</div>
+
+<script>
+    // ---------- DATA STORE (mirip gambar, bisa diedit) ----------
+    let dashboardData = {
+        dana: [
+            { id: "d1", owner: "DANA G1 / ANI", date: "23 April 2027" },
+            { id: "d2", owner: "DANA G2 / SIRAJUDDIN", date: "23 April 2027" },
+            { id: "d3", owner: "DANA G3 / ROMIADI", date: "23 April 2027" },
+            { id: "d4", owner: "DANA G5 / RUMIATI", date: "23 April 2027" },
+            { id: "d5", owner: "DANA G7 / WAGIYEM", date: "23 April 2027" },
+            { id: "d6", owner: "DANA G8 / WAKIDI WIJAYA", date: "23 April 2027" },
+            { id: "d7", owner: "DANA G10 / INTAN", date: "02 Desember 2026" }
+        ],
+        ovo: [
+            { id: "o1", owner: "OVO G1 / Kosim", date: "27 October 2027" },
+            { id: "o2", owner: "OVO G2 / Nani Karyati", date: "14 January 2027" },
+            { id: "o3", owner: "OVO G3 / IDA PARIDA", date: "10 January 2027" },
+            { id: "o4", owner: "OVO G4 / WIDIA ASTUTI", date: "09 February 2027" },
+            { id: "o5", owner: "OVO G5 / Heri Novianto", date: "30 november 2026" },
+            { id: "o6", owner: "OVO G6 / ULE SULAEMAN", date: "19 desember 2026" },
+            { id: "o7", owner: "OVO G7 / Iwan Kurnia", date: "20 desember 2026" },
+            { id: "o8", owner: "OVO G8 / Eti Yulianti", date: "18 January 2027" },
+            { id: "o9", owner: "OVO G9 / YULIANA", date: "18 January 2027" },
+            { id: "o10", owner: "OVO G10 / ETI SULSERAWATI", date: "28 November 2026" }
+        ],
+        linkaja: [
+            { id: "l1", owner: "LINKAJA G1 / Ayu pebriani", date: "19 MEI 2027" },
+            { id: "l2", owner: "LINKAJA G2 / Taryana", date: "19 MEI 2027" },
+            { id: "l3", owner: "LINKAJA G3 / Tria wahyuni", date: "19 MEI 2027" },
+            { id: "l4", owner: "LINKAJA G4 / Lina marlina", date: "19 MEI 2027" },
+            { id: "l5", owner: "LINKAJA G5 / Nurhayati", date: "30 March 2027" },
+            { id: "l6", owner: "LINKAJA G6 / Muntakilah", date: "19 December 2026" },
+            { id: "l7", owner: "LINKAJA G7 / Santi", date: "21 March 2027" },
+            { id: "l8", owner: "LINKAJA G8 / Ida laela", date: "30 March 2027" },
+            { id: "l9", owner: "LINKAJA G9 / Dede munasih", date: "30 March 2027" },
+            { id: "l10", owner: "LINKAJA G10 / Riska ristiani", date: "30 March 2027" },
+        ],
+        bank: [
+            { id: "b1", owner: "Hodijah", date: "14-Mar-2027" },
+            { id: "b2", owner: "Karlina", date: "14-Mar-2027" },
+            { id: "b3", owner: "SISCAFEBRIYANTI", date: "10-Apr-2027" },
+            { id: "b4", owner: "Ahmad Imansah", date: "11-Apr-2027" },
+            { id: "b5", owner: "Jumyati", date: "16-Mar-2027" },
+            { id: "b6", owner: "MUHAMMAD UBAIDILLAH", date: "5-May-2027" },
+            { id: "b7", owner: "RIO SETIAWAN", date: "21-Mar-2027" },
+            { id: "b8", owner: "ADITYA PRATAMA", date: "22-Mar-2027" },
+            { id: "b9", owner: "Indra Riansyah", date: "10-Apr-2027" },
+            { id: "b10", owner: "MOCH IQBAL MAULANA", date: "10-Apr-2027" },
+            { id: "l11", owner: "ANDRIAN WAHYU Prastyo", date: "16-Mar-2027" },
+            { id: "b11", owner: "RAYMOND ALEXANDER", date: "17 JUN 2027" },		
+            { id: "l12", owner: "SITI NURHASANAH ENUR", date: "17-Nov-2026" },
+            { id: "b12", owner: "IMAS WINARSIH", date: "17-Nov-2026" },
+        ]
+    };
+
+    let editMode = { active: false, type: null, id: null, rowIndex: null };
+    
+    // Helper: render tabel berdasarkan data & filter
+    function renderTable() {
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+        const maxRows = Math.max(
+            dashboardData.dana.length,
+            dashboardData.ovo.length,
+            dashboardData.linkaja.length,
+            dashboardData.bank.length
+        );
+        
+        let tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+        
+        for (let i = 0; i < maxRows; i++) {
+            const danaItem = dashboardData.dana[i] || { owner: '', date: '' };
+            const ovoItem = dashboardData.ovo[i] || { owner: '', date: '' };
+            const linkItem = dashboardData.linkaja[i] || { owner: '', date: '' };
+            const bankItem = dashboardData.bank[i] || { owner: '', date: '' };
+            
+            let rowMatch = (danaItem.owner.toLowerCase().includes(searchTerm) || ovoItem.owner.toLowerCase().includes(searchTerm) || linkItem.owner.toLowerCase().includes(searchTerm) || bankItem.owner.toLowerCase().includes(searchTerm) || searchTerm === '');
+            if (!rowMatch && searchTerm !== '') continue;
+            
+            let row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${danaItem.owner || '—'}</td>
+                <td>${renderDateBadge(danaItem.date, 'dana', i, danaItem.id)}</td>
+                <td>${ovoItem.owner || '—'}</td>
+                <td>${renderDateBadge(ovoItem.date, 'ovo', i, ovoItem.id)}</td>
+                <td>${linkItem.owner || '—'}</td>
+                <td>${renderDateBadge(linkItem.date, 'linkaja', i, linkItem.id)}</td>
+                <td>${bankItem.owner || '—'}</td>
+                <td>${renderDateBadge(bankItem.date, 'bank', i, bankItem.id)}</td>
+                <td><button class="edit-btn" onclick="editEntryByRow('${danaItem.id || ''}', '${ovoItem.id || ''}', '${linkItem.id || ''}', '${bankItem.id || ''}', ${i})">✏️</button>
+                <button class="delete-btn" onclick="deleteEntryRow(${i})">🗑️</button></td>
+            `;
+            tbody.appendChild(row);
+        }
+        if(tbody.children.length === 0){
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">❄️ Tidak ada data yang cocok ❄️</td></tr>';
+        }
+        applyDateStyles();
+    }
+    
+    function renderDateBadge(dateStr, type, idx, id) {
+        if(!dateStr || dateStr === '') return '<span class="badge-date">—</span>';
+        return `<span class="badge-date" onclick="quickEditDate('${type}', ${idx}, '${id}')">${dateStr}</span>`;
+    }
+    
+    window.quickEditDate = function(type, idx, id) {
+        let item = null;
+        if(type === 'dana') item = dashboardData.dana[idx];
+        else if(type === 'ovo') item = dashboardData.ovo[idx];
+        else if(type === 'linkaja') item = dashboardData.linkaja[idx];
+        else if(type === 'bank') item = dashboardData.bank[idx];
+        if(!item) return;
+        let newDate = prompt("Edit masa aktif (format: 23 April 2027), kosongkan untuk hapus tanggal:", item.date);
+        if(newDate !== null) {
+            item.date = newDate.trim();
+            renderTable();
+        }
+    };
+    
+    window.editEntryByRow = function(danaId, ovoId, linkId, bankId, rowIdx) {
+        let choice = prompt("Edit data baris ke-" + (rowIdx+1) + "\nKetik: dana / ovo / link / bank\nContoh: dana");
+        if(!choice) return;
+        let targetArr = null;
+        let itemIdx = -1;
+        if(choice === 'dana' && dashboardData.dana[rowIdx]) {
+            targetArr = dashboardData.dana;
+            itemIdx = rowIdx;
+        } else if(choice === 'ovo' && dashboardData.ovo[rowIdx]) {
+            targetArr = dashboardData.ovo;
+            itemIdx = rowIdx;
+        } else if(choice === 'link' && dashboardData.linkaja[rowIdx]) {
+            targetArr = dashboardData.linkaja;
+            itemIdx = rowIdx;
+        } else if(choice === 'bank' && dashboardData.bank[rowIdx]) {
+            targetArr = dashboardData.bank;
+            itemIdx = rowIdx;
+        } else {
+            alert("Data tidak ditemukan di baris tersebut atau jenis salah!");
+            return;
+        }
+        let newOwner = prompt("Edit Nama Pemilik:", targetArr[itemIdx].owner);
+        if(newOwner !== null) targetArr[itemIdx].owner = newOwner;
+        let newDate = prompt("Edit Tanggal (format: 23 April 2027 atau kosongkan):", targetArr[itemIdx].date);
+        if(newDate !== null) targetArr[itemIdx].date = newDate;
+        renderTable();
+    };
+    
+    window.deleteEntryRow = function(rowIdx) {
+        if(confirm(`Hapus semua entri pada baris ke-${rowIdx+1}? (DANA, OVO, LINK, BANK akan dihapus di posisi tersebut)`)){
+            if(dashboardData.dana[rowIdx]) dashboardData.dana.splice(rowIdx,1);
+            if(dashboardData.ovo[rowIdx]) dashboardData.ovo.splice(rowIdx,1);
+            if(dashboardData.linkaja[rowIdx]) dashboardData.linkaja.splice(rowIdx,1);
+            if(dashboardData.bank[rowIdx]) dashboardData.bank.splice(rowIdx,1);
+            renderTable();
+        }
+    };
+    
+    function addNewRecord(type, owner, date) {
+        const newId = Date.now() + Math.random() + type;
+        const newRecord = { id: newId.toString(), owner: owner, date: date || '' };
+        if(type === 'dana') dashboardData.dana.push(newRecord);
+        else if(type === 'ovo') dashboardData.ovo.push(newRecord);
+        else if(type === 'linkaja') dashboardData.linkaja.push(newRecord);
+        else if(type === 'bank') dashboardData.bank.push(newRecord);
+        renderTable();
+    }
+    
+    document.getElementById('saveRecordBtn').onclick = () => {
+        let type = document.getElementById('recordType').value;
+        let owner = document.getElementById('ownerName').value.trim();
+        let date = document.getElementById('activeDate').value.trim();
+        if(!owner) { alert("Nama pemilik tidak boleh kosong!"); return; }
+        if(editMode.active && editMode.type && editMode.id !== null) {
+            let arr = dashboardData[editMode.type];
+            if(arr && arr[editMode.rowIndex]) {
+                arr[editMode.rowIndex].owner = owner;
+                arr[editMode.rowIndex].date = date;
+            }
+            editMode.active = false;
+        } else {
+            addNewRecord(type, owner, date);
+        }
+        document.getElementById('editorPanel').classList.remove('show');
+        clearForm();
+        renderTable();
+    };
+    
+    document.getElementById('cancelEditBtn').onclick = () => {
+        document.getElementById('editorPanel').classList.remove('show');
+        editMode.active = false;
+        clearForm();
+    };
+    
+    document.getElementById('toggleEditorBtn').onclick = () => {
+        editMode.active = false;
+        document.getElementById('editorTitle').innerText = '➕ TAMBAH DATA BARU';
+        clearForm();
+        document.getElementById('editorPanel').classList.toggle('show');
+    };
+    
+    function clearForm() {
+        document.getElementById('ownerName').value = '';
+        document.getElementById('activeDate').value = '';
+        document.getElementById('recordType').value = 'dana';
+        document.getElementById('rowIndex').value = '';
+    }
+    
+    document.getElementById('exportDataBtn').onclick = () => {
+        const dataStr = JSON.stringify(dashboardData, null, 2);
+        const blob = new Blob([dataStr], {type: 'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'dashboard_masa_aktif.json';
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+    
+    document.getElementById('importTriggerBtn').onclick = () => {
+        document.getElementById('importFile').click();
+    };
+    document.getElementById('importFile').onchange = (e) => {
+        const file = e.target.files[0];
+        if(!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            try {
+                const imported = JSON.parse(ev.target.result);
+                if(imported.dana && imported.ovo && imported.linkaja && imported.bank) {
+                    dashboardData = imported;
+                    renderTable();
+                    alert("Import sukses!");
+                } else { alert("Format JSON tidak sesuai"); }
+            } catch(err) { alert("File tidak valid"); }
+        };
+        reader.readAsText(file);
+    };
+    
+    function applyDateStyles() {
+        document.querySelectorAll('.badge-date').forEach(badge => {
+            let txt = badge.innerText;
+            if(txt === '—') return;
+            let parsed = parseDate(txt);
+            if(!parsed) return;
+            let now = new Date();
+            let diffDays = (parsed - now) / (1000*3600*24);
+            badge.classList.remove('expired-badge', 'warning-badge');
+            if(diffDays < 0) badge.classList.add('expired-badge');
+            else if(diffDays <= 60) badge.classList.add('warning-badge');
+        });
+    }
+    
+    function parseDate(str) {
+        const months = {'january':0,'february':1,'march':2,'april':3,'may':4,'june':5,'july':6,'august':7,'september':8,'october':9,'november':10,'december':11,
+                        'januari':0,'februari':1,'maret':2,'april':3,'mei':4,'juni':5,'juli':6,'agustus':7,'september':8,'oktober':9,'november':10,'desember':11};
+        let lower = str.toLowerCase().replace(/[^\w\s]/g,'');
+        let parts = lower.split(/\s+/);
+        if(parts.length<3) return null;
+        let day = parseInt(parts[0]);
+        let mon = months[parts[1]];
+        let year = parseInt(parts[2]);
+        if(isNaN(day)||mon===undefined||isNaN(year)) return null;
+        return new Date(year, mon, day);
+    }
+    
+    // ========== EFEK SALJU YANG TERUS MENERUS BERTAHAN ==========
+    function initSnow() {
+        const snowCount = 400; // Jumlah salju lebih banyak untuk efek lebat
+        const symbols = ['❄️', '❄️', '❅', '❆', '✧', '❄️', '❅'];
+        
+        // Fungsi untuk membuat satu keping salju
+        function createSnowflake() {
+            const snow = document.createElement('div');
+            snow.classList.add('snowflake');
+            snow.innerHTML = symbols[Math.floor(Math.random() * symbols.length)];
+            
+            // Posisi horizontal acak
+            snow.style.left = Math.random() * 100 + '%';
+            
+            // Ukuran acak (0.5rem - 1.8rem)
+            const size = Math.random() * 1.3 + 0.5;
+            snow.style.fontSize = size + 'rem';
+            
+            // Durasi jatuh acak (3 detik - 5 detik)
+            const duration = Math.random() * 6 + 3;
+            snow.style.animationDuration = duration + 's';
+            
+            // Delay awal acak agar tidak jatuh bersamaan
+            const delay = Math.random() * 5;
+            snow.style.animationDelay = delay + 's';
+            
+            // Opacity acak
+            snow.style.opacity = Math.random() * 0.6 + 0.3;
+            
+            document.body.appendChild(snow);
+            
+            // Setelah animasi selesai, hapus dan buat salju baru (loop tak terbatas)
+            snow.addEventListener('animationend', () => {
+                snow.remove();
+                createSnowflake(); // Buat salju baru lagi
+            });
+        }
+        
+        // Buat salju sebanyak snowCount
+        for (let i = 0; i < snowCount; i++) {
+            setTimeout(() => {
+                createSnowflake();
+            }, i * 80); // Memberi jeda antar pembuatan salju agar lebih natural
+        }
+    }
+    
+    document.getElementById('searchInput').addEventListener('input', () => renderTable());
+    renderTable();
+    initSnow();
+</script>
+</body>
+</html>
